@@ -1,5 +1,10 @@
 # ISP NetPulse CLI
 
+[![CI](https://github.com/matheus009744/isp-netpulse-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/matheus009744/isp-netpulse-cli/actions/workflows/ci.yml)
+![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
+![Dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)
+
 A zero-dependency Python command-line utility built for **Telecom engineers, NOC teams, and regional ISPs** to quickly audit gateway reachability, TCP management ports (SSH, DNS, HTTPS, RouterOS Winbox), and DNS resolution health.
 
 ## Features
@@ -7,10 +12,17 @@ A zero-dependency Python command-line utility built for **Telecom engineers, NOC
 - **TCP Service & Management Port Audits:** Measure connection latency across DNS (53), HTTPS (443), SSH (22), Winbox (8291), or custom router ports.
 - **DNS Resolution Latency:** Benchmark upstream recursive resolvers.
 - **JSON Output Mode:** Native `--json` flag ready for Zabbix, Prometheus, or automated alerting pipelines.
+- **Monitoring-friendly exit code:** `--strict` returns exit code 1 when any check fails.
+- **Cross-platform:** Linux, macOS and Windows. Tested in CI on Python 3.8, 3.10 and 3.12.
 
-## Quick Start
+## Install
 
-Requires **Python 3.8+** (standard library only, no `pip install` needed).
+```bash
+pip install git+https://github.com/matheus009744/isp-netpulse-cli.git
+netpulse --version
+```
+
+Or just run it without installing (standard library only, no `pip install` needed):
 
 ```bash
 git clone https://github.com/matheus009744/isp-netpulse-cli.git
@@ -18,10 +30,47 @@ cd isp-netpulse-cli
 python3 netpulse.py --targets 1.1.1.1 8.8.8.8 --ports 53 443 8291
 ```
 
-## JSON Output for Monitoring Systems
+## Usage
 
 ```bash
+# Human-readable report
+python3 netpulse.py --targets 10.0.0.1 10.0.0.2 --ports 22 8291 --dns google.com
+
+# JSON for monitoring systems
 python3 netpulse.py --targets 1.1.1.1 --ports 53 443 --json
+
+# Exit code 1 if anything fails (cron, Zabbix external check, scripts)
+python3 netpulse.py --targets 10.0.0.1 --strict
+```
+
+Example output:
+
+```text
+=== ISP NetPulse Diagnostic Report ===
+Timestamp (UTC): 2026-01-01T12:00:00+00:00
+
+[PING] 1.1.1.1 -> REACHABLE
+[PORT] 1.1.1.1:53 -> OPEN (12.4 ms)
+[PORT] 1.1.1.1:8291 -> CLOSED_OR_UNREACHABLE
+[DNS]  google.com -> RESOLVED (8.1 ms)
+```
+
+## Roadmap
+These are **planned**, not implemented yet. Contributions are welcome (see [CONTRIBUTING.md](CONTRIBUTING.md)):
+- [ ] SNMP GET checks using only the standard library
+- [ ] BGP session reachability check (TCP/179)
+- [ ] Port presets for PPPoE concentrators and OLT management planes
+- [ ] Prometheus text-format output
+- [ ] Configuration file with named device groups
+- [ ] Documentation in Portuguese and Spanish
+
+## Português (resumo)
+Ferramenta de linha de comando, sem dependências, para equipes de NOC e provedores regionais de internet: testa ping, portas TCP de gerência (SSH, DNS, HTTPS, Winbox) e resolução de DNS, com saída em JSON para Zabbix/Prometheus e código de saída para monitoramento (`--strict`).
+
+## Tests
+
+```bash
+python -m unittest discover -s tests -v
 ```
 
 ## License
