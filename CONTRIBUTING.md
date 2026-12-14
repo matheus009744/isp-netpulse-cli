@@ -4,7 +4,7 @@ Thanks for your interest! This project aims to stay **small, dependency-free and
 
 ## Ground rules
 - Python standard library only. No third-party runtime dependencies.
-- Python 3.8+ must keep working (Linux and Windows).
+- Python 3.10+ must keep working (Linux and Windows).
 - Every new check needs unit tests that mock the network (no real traffic in tests).
 - Keep the JSON output stable: only add fields, do not rename or remove them.
 
