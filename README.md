@@ -1,7 +1,7 @@
 # ISP NetPulse CLI
 
 [![CI](https://github.com/matheus009744/isp-netpulse-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/matheus009744/isp-netpulse-cli/actions/workflows/ci.yml)
-![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)
 
@@ -13,7 +13,7 @@ A zero-dependency Python command-line utility built for **Telecom engineers, NOC
 - **DNS Resolution Latency:** Benchmark upstream recursive resolvers.
 - **JSON Output Mode:** Native `--json` flag ready for Zabbix, Prometheus, or automated alerting pipelines.
 - **Monitoring-friendly exit code:** `--strict` returns exit code 1 when any check fails.
-- **Cross-platform:** Linux, macOS and Windows. Tested in CI on Python 3.8, 3.10 and 3.12.
+- **Cross-platform:** Linux, macOS and Windows. Tested in CI on Python 3.10 and 3.12.
 
 ## Install
 
