@@ -7,7 +7,7 @@ name = "isp-netpulse-cli"
 version = "0.1.0"
 description = "Lightweight, zero-dependency CLI to check gateway reachability, TCP management ports and DNS health for ISPs and NOC teams."
 readme = "README.md"
-requires-python = ">=3.8"
+requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "Matheus Brum Monteblanco" }]
 keywords = ["isp", "telecom", "networking", "monitoring", "cli", "diagnostics", "noc"]
