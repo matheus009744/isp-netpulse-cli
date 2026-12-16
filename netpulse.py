@@ -82,7 +82,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--targets", nargs="+", default=["1.1.1.1", "8.8.8.8"], help="Gateway or core IPs to test")
     parser.add_argument("--ports", nargs="+", type=int, default=[22, 53, 443, 8291], help="TCP management/service ports")
     parser.add_argument("--dns", nargs="+", default=["google.com", "cloudflare.com"], help="Domains for DNS check")
-    parser.add_argument("--json", action="store_true", help="Output report in JSON format for Zabbix/Prometheus")
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--json", action="store_true", help="Output report in JSON format")
+    output.add_argument("--prometheus", action="store_true", help="Output Prometheus text metrics")
     parser.add_argument("--strict", action="store_true", help="Exit with code 1 if any check fails (useful for monitoring)")
     parser.add_argument("--version", action="version", version="netpulse " + __version__)
     return parser
@@ -101,12 +103,54 @@ def print_report(results: dict) -> None:
         print(f"[DNS]  {d['domain']} -> {d['status']}{lat}")
 
 
+def _prometheus_label(value: object) -> str:
+    return str(value).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+
+
+def render_prometheus(results: dict) -> str:
+    """Render existing check results as Prometheus text exposition."""
+    ping_up = {}
+    port_up = {}
+    tcp_ms = {}
+    dns_ms = {}
+    for ping in results["ping_checks"]:
+        labels = f'host="{_prometheus_label(ping["host"])}"'
+        ping_up[labels] = int(ping["status"] == "REACHABLE")
+    for port in results["service_ports"]:
+        labels = f'host="{_prometheus_label(port["host"])}",port="{_prometheus_label(port["port"])}"'
+        port_up[labels] = int(port["status"] == "OPEN")
+        if "latency_ms" in port:
+            tcp_ms[labels] = port["latency_ms"]
+        else:
+            tcp_ms.pop(labels, None)
+    for dns in results["dns_checks"]:
+        labels = f'domain="{_prometheus_label(dns["domain"])}"'
+        if "latency_ms" in dns:
+            dns_ms[labels] = dns["latency_ms"]
+        else:
+            dns_ms.pop(labels, None)
+
+    groups = (
+        ("netpulse_ping_up", "Whether the ping check succeeded.", ping_up),
+        ("netpulse_tcp_port_up", "Whether the TCP connection succeeded.", port_up),
+        ("netpulse_tcp_connect_ms", "TCP connection latency in milliseconds.", tcp_ms),
+        ("netpulse_dns_resolve_ms", "DNS resolution latency in milliseconds.", dns_ms),
+    )
+    lines = []
+    for name, description, values in groups:
+        lines.extend((f"# HELP {name} {description}", f"# TYPE {name} gauge"))
+        lines.extend(f"{name}{{{labels}}} {value}" for labels, value in values.items())
+    return "\n".join(lines) + "\n"
+
+
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     results = run_diagnostics(args.targets, args.ports, args.dns)
 
     if args.json:
         print(json.dumps(results, indent=2))
+    elif args.prometheus:
+        print(render_prometheus(results), end="")
     else:
         print_report(results)
 
