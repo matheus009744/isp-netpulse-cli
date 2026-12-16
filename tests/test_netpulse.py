@@ -86,6 +86,35 @@ class ReportTests(unittest.TestCase):
         self.assertFalse(netpulse.has_failures(self._fake_report(ok=True)))
         self.assertTrue(netpulse.has_failures(self._fake_report(ok=False)))
 
+    def test_prometheus_repeated_labels_use_latest_observation(self):
+        report = {
+            "ping_checks": [
+                {"host": "edge.example", "status": "REACHABLE"},
+                {"host": "edge.example", "status": "UNREACHABLE"},
+            ],
+            "service_ports": [
+                {"host": "edge.example", "port": 443, "status": "OPEN", "latency_ms": 1.25},
+                {"host": "edge.example", "port": 443, "status": "CLOSED_OR_UNREACHABLE"},
+                {"host": "edge.example", "port": 53, "status": "CLOSED_OR_UNREACHABLE"},
+                {"host": "edge.example", "port": 53, "status": "OPEN", "latency_ms": 2.5},
+            ],
+            "dns_checks": [
+                {"domain": "first.example", "status": "RESOLVED", "latency_ms": 3.5},
+                {"domain": "first.example", "status": "FAILED"},
+                {"domain": "second.example", "status": "FAILED"},
+                {"domain": "second.example", "status": "RESOLVED", "latency_ms": 4.5},
+            ],
+        }
+        output = netpulse.render_prometheus(report)
+        samples = [line for line in output.splitlines() if not line.startswith("#")]
+        self.assertEqual(samples, [
+            'netpulse_ping_up{host="edge.example"} 0',
+            'netpulse_tcp_port_up{host="edge.example",port="443"} 0',
+            'netpulse_tcp_port_up{host="edge.example",port="53"} 1',
+            'netpulse_tcp_connect_ms{host="edge.example",port="53"} 2.5',
+            'netpulse_dns_resolve_ms{domain="second.example"} 4.5',
+        ])
+
     def test_run_diagnostics_structure(self):
         with mock.patch("netpulse.ping_host", return_value={"host": "h", "status": "REACHABLE"}), \
              mock.patch("netpulse.check_tcp_port", return_value={"host": "h", "port": 1, "status": "OPEN"}), \
@@ -109,6 +138,53 @@ class CliTests(unittest.TestCase):
         code, out = self._run(["--json"])
         self.assertEqual(code, 0)
         self.assertIn("ping_checks", json.loads(out))
+
+    def test_prometheus_cli_and_json_compatibility(self):
+        report = {
+            "timestamp_utc": "2026-01-01T00:00:00+00:00",
+            "ping_checks": [
+                {"host": "up.example", "status": "REACHABLE"},
+                {"host": "down.example", "status": "UNREACHABLE"},
+            ],
+            "service_ports": [
+                {"host": "up.example", "port": 443, "status": "OPEN", "latency_ms": 1.25},
+                {"host": "down.example", "port": 53, "status": "CLOSED_OR_UNREACHABLE"},
+            ],
+            "dns_checks": [
+                {"domain": "ok.example", "status": "RESOLVED", "latency_ms": 2.5},
+                {"domain": "missing.example", "status": "FAILED"},
+            ],
+        }
+
+        with mock.patch("netpulse.run_diagnostics", return_value=report):
+            text = io.StringIO()
+            with redirect_stdout(text):
+                self.assertEqual(netpulse.main(["--prometheus", "--strict"]), 1)
+            output = text.getvalue()
+            samples = [line for line in output.splitlines() if not line.startswith("#")]
+            self.assertEqual(samples, [
+                'netpulse_ping_up{host="up.example"} 1',
+                'netpulse_ping_up{host="down.example"} 0',
+                'netpulse_tcp_port_up{host="up.example",port="443"} 1',
+                'netpulse_tcp_port_up{host="down.example",port="53"} 0',
+                'netpulse_tcp_connect_ms{host="up.example",port="443"} 1.25',
+                'netpulse_dns_resolve_ms{domain="ok.example"} 2.5',
+            ])
+            for name in ("ping_up", "tcp_port_up", "tcp_connect_ms", "dns_resolve_ms"):
+                self.assertIn(f"# TYPE netpulse_{name} gauge", output.splitlines())
+            self.assertTrue(output.endswith("\n"))
+
+            text = io.StringIO()
+            with redirect_stdout(text):
+                self.assertEqual(netpulse.main(["--json"]), 0)
+            self.assertEqual(text.getvalue(), json.dumps(report, indent=2) + "\n")
+
+    def test_prometheus_and_json_are_mutually_exclusive(self):
+        with mock.patch("netpulse.run_diagnostics") as diagnostics, mock.patch("sys.stderr"):
+            with self.assertRaises(SystemExit) as error:
+                netpulse.main(["--json", "--prometheus"])
+        self.assertEqual(error.exception.code, 2)
+        diagnostics.assert_not_called()
 
     def test_text_output(self):
         _, out = self._run([])
